@@ -1,0 +1,78 @@
+#!/bin/sh
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+
+common_config()
+{
+  echo 'long_name="1C:Executor"'
+  echo 'src_sfx=".sbsl"'
+  echo 'arch="linux-shared"'
+}
+
+failure()
+{
+  rm -f conftest*
+  echo 'version='
+  echo 'arg="'"${arg}"'"'
+  common_config
+  echo 'FOOPATH=/bin/false'
+  [ "${verbose}" = 1 ] && echo "no" >&2
+  exit 1
+}
+
+unset LANG
+unset LC_ALL
+unset LC_MESSAGES
+unset LANGUAGE
+
+if [ x"$1" = x-v ]; then
+  verbose=1
+  shift
+fi
+
+if [ x"$1" = x-r ]; then
+  arg="$2"
+  [ x"$2" != x ] && executor="$2"
+  [ "${executor}" = "" ] && executor="/usr/bin/executor/executor"
+  [ "${verbose}" = 1 ] && echo -n "checking whether 1C Executor is available..." >&2
+  "${executor}" -v >/dev/null 2>&1 || failure
+  version=`"${executor}" -v 2>&1 | head -n1 | awk '{ print $NF }' | sed 's/.$//'` || failure
+  [ "${version}" != "" ] || failure
+  FOOPATH=`which "${executor}"` || failure
+  [ "${FOOPATH}" != "" ] || failure
+  # Тестовый запуск убран
+  echo "version=\"${version}\""
+  echo "arg=\"${arg}\""
+  common_config
+  echo "FOOPATH=\"${FOOPATH}\""
+  [ "${verbose}" = 1 ] && echo "yes, ${FOOPATH}, ${version}" >&2
+  exit 0
+fi
+
+if [ x"$1" = x-l ]; then
+  echo "1C:Executor"
+  exit 0
+fi
+
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/1c.cfg"
+if [ -f "${EJUDGE_LANG_CONFIG}" ]; then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  FOOPATH="/usr/bin/executor/executor"
+fi
+
+if [ x"${FOOPATH}" = x -o x"${FOOPATH}" = x/bin/false ]; then
+  echo "1C Executor is not supported." >&2
+  exit 1
+fi
+
+if [ x"$1" = x-p ]; then
+  echo "${FOOPATH}"
+  exit 0
+fi
+
+"${FOOPATH}" -v >/dev/null 2>&1 || exit 1
+
+[ x"$1" = x-f ] && echo -n "1C:Executor "
+
+"${FOOPATH}" -v 2>&1 | head -n1 | awk '{ print $NF }' | sed 's/.$//'
